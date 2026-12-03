@@ -1,1 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>駅レイアウトJSON生成ツール | 番線階層対応</title>
+<style>
+:root{
+  color-scheme:light;
+  --text:#30383d;
+  --page-bg:#f5f5f3;
+  --surface:#fff;
+  --surface-soft:#f7f7f5;
+  --text-muted:#70777b;
+  --border:#d9dddf;
+  --border-strong:#c5cbcd;
+  --accent:#39758c;
+  --accent-hover:#2e5e70;
+  --accent-soft:#eaf1f2;
+  --danger:#a84d4d;
+  --danger-hover:#8f3f3f;
+  --success:#347a62;
+  --success-hover:#28634f;
+  --ui-font:"游明朝",YuMincho,"Hiragino Mincho ProN","ヒラギノ明朝 ProN","HG明朝E","ＭＳ Ｐ明朝","MS PMincho","MS 明朝","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans JP",serif;
+  font-family:var(--ui-font);
+  color:var(--text);
+  background:var(--page-bg);
+  font-synthesis:none;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-width:320px;background:var(--page-bg);color:var(--text);font-family:var(--ui-font);line-height:1.6}
+button,input,select,textarea{font:inherit}
+button{
+  border:1px solid transparent;border-radius:7px;padding:9px 13px;
+  background:var(--accent);color:#fff;font-weight:600;cursor:pointer;
+  box-shadow:0 1px 3px rgba(27,49,58,.09);
+  transition:background .14s,border-color .14s,transform .12s,box-shadow .14s;
+}
+button:hover:not(:disabled){background:var(--accent-hover);box-shadow:0 2px 6px rgba(27,49,58,.13)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+input:not([type=color]):not([type=checkbox]),select,textarea{
+  width:100%;min-width:0;padding:9px 11px;border:1px solid var(--border-strong);
+  border-radius:7px;background:#fff;color:var(--text);font-family:var(--ui-font);
+}
+input[type=color]{width:100%;height:40px;padding:3px;border:1px solid var(--border-strong);border-radius:7px;background:#fff;cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);flex:0 0 auto}
+label{display:grid;gap:6px;font-size:.9rem;font-weight:600}
+small,.help{font-size:.76rem;color:var(--text-muted);font-weight:400}
+.header{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:18px max(20px,calc((100vw - 1500px)/2));
+  background:var(--surface);color:#193653;border-bottom:1px solid var(--border);
+  box-shadow:0 2px 8px rgba(28,52,84,.035)
+}
+.header h1{font-size:1.35rem;letter-spacing:.02em;margin:0 0 3px;font-weight:700}
+.header p{margin:0;color:var(--text-muted);font-size:.88rem}
+.header .tag{border:1px solid #cbd9dc;border-radius:99px;padding:5px 11px;background:var(--accent-soft);color:var(--accent-hover);font-size:.76rem;white-space:nowrap}
+.wrap{width:min(1500px,calc(100% - 32px));margin:20px auto 48px;display:grid;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:18px;box-shadow:0 2px 8px rgba(28,52,84,.035);min-width:0}
+.panel h2{font-size:1rem;margin:0 0 13px;color:#273f4a;font-weight:700}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.panel-head h2{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.station-grid{grid-template-columns:1fr 2fr}
+.management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.management-group{display:grid;gap:11px;padding:14px;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft);min-width:0}
+.management-group h3{font-size:.9rem;margin:0;color:#34464d}
+.management-actions{display:flex;flex-wrap:wrap;gap:7px}
+.management-actions button{flex:1 1 auto}
+.workspace{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+.editor{display:grid;gap:13px;background:var(--surface-soft)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.color-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.checkline{display:flex;align-items:center;gap:9px;font-weight:550}
+.primary{background:var(--accent);color:#fff}
+.primary:hover:not(:disabled){background:var(--accent-hover)}
+.success{background:var(--success);color:#fff}
+.success:hover:not(:disabled){background:var(--success-hover)}
+.danger{background:var(--danger);color:#fff}
+.danger:hover:not(:disabled){background:var(--danger-hover)}
+.subtle{background:#eef1f1;color:#425158;border-color:#d6dddf;box-shadow:none}
+.subtle:hover:not(:disabled){background:#e2e9ea;border-color:#c5d0d2}
+.status{min-height:1.5em;margin:0;color:var(--text-muted);font-size:.82rem;line-height:1.55}
+.status.error{color:#a43c42}.status.ok{color:#347a62}
+.workspace .panel{min-height:100%}
+.canvas-scroll{overflow:auto;background:#ecefed;border:1px solid var(--border);border-radius:9px;padding:12px}
+.layout-grid{display:grid;gap:3px;width:max-content;padding:7px;border:1px solid #c9d1d1;border-radius:7px;background:#dce2e1}
+.grid-row-label{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:72px;padding:5px 7px;border-radius:5px;background:#eaf1f2;color:#315b68;text-align:center;border:1px solid #c6d6d8}
+.grid-row-label strong{font-size:.78rem;white-space:nowrap}.grid-row-label span{font-size:.68rem;color:#66777a;white-space:nowrap}
+.empty-cell,.placed-cell{min-width:0;min-height:64px;border-radius:5px}
+.empty-cell{display:grid;place-items:center;background:#fff;border:1px dashed #b9c5c7;color:#718087;font-size:.72rem;padding:0;box-shadow:none}
+.empty-cell:hover{background:var(--accent-soft);border-color:var(--accent)}
+.placed-cell{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;overflow:hidden;border:2px solid #aab6b8;padding:3px;white-space:normal;overflow-wrap:anywhere;text-align:center;box-shadow:none}
+.placed-cell strong{font-size:.82rem}.placed-cell span{font-size:.7rem;color:inherit;opacity:.88}
+.placed-cell.selected{outline:3px solid var(--accent);outline-offset:-3px;border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(57,117,140,.25);outline-offset:2px}
+.output textarea{font-family:Consolas,"BIZ UDゴシック",monospace;font-size:.8rem;line-height:1.5;resize:vertical}
+.preview-box{border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--surface-soft);color:var(--text)}
+.preview-box button{padding:6px 11px}
+.empty-note{color:var(--text-muted);font-size:.85rem;padding:14px;text-align:center}
+.footnote{font-size:.78rem;color:var(--text-muted);line-height:1.7;margin:0}
+.divider{height:1px;background:var(--border);margin:2px 0}
+.muted{color:var(--text-muted);font-size:.8rem}.span-all{grid-column:1/-1}
+.info-box{padding:12px 14px;border:1px solid #d4e0e1;background:var(--accent-soft);border-radius:8px;color:#3e555d;font-size:.83rem;line-height:1.7}
+.operation-guide{display:grid;gap:9px}
+.operation-guide-title{font-weight:700;color:#315b68}
+.operation-guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.operation-guide-step{padding:9px 10px;border:1px solid #d4e0e1;border-radius:7px;background:rgba(255,255,255,.72);font-size:.8rem;line-height:1.55}
+.operation-guide-step strong{display:block;margin-bottom:3px;color:#315b68}
+.stage-note{grid-column:1/-1;margin-top:-5px;font-size:.78rem;color:var(--text-muted);line-height:1.6}
+.all-rows-toggle{padding:10px 11px;border:1px solid #b9d0d3;border-radius:8px;background:#edf4f4;color:#315b68}
+.advanced-settings{border:1px solid var(--border);border-radius:8px;background:#fafbfa;padding:10px 12px}
+.advanced-settings summary{cursor:pointer;font-size:.84rem;font-weight:700;color:#53666b}
+.advanced-settings[open] summary{margin-bottom:10px}
+.composite-part-condition{grid-column:1/-1}
+@media(max-width:700px){.operation-guide-steps{grid-template-columns:1fr}.grid-row-label{min-width:66px;padding:4px 5px}}
+.mode-toggle{padding:10px 11px;border:1px solid #cbdcde;border-radius:8px;background:#edf4f4;color:#34515a}
+.auto-field-panel{display:grid;gap:12px;padding:13px;border:1px solid var(--border);border-radius:9px;background:#fff}
+.auto-field-panel h3{font-size:.88rem;color:#34464d;margin:0}
+.field-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.field-choice{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface-soft);font-size:.82rem;font-weight:500;cursor:pointer}
+.field-choice:has(input:checked){border-color:#91b7c0;background:var(--accent-soft);color:#2e5e70}
+.priority-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.priority-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:#fff;font-size:.82rem}
+.priority-number{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;flex:0 0 auto}
+.priority-name{flex:1;min-width:0}
+.priority-actions{display:flex;gap:4px}
+.priority-actions button{padding:3px 8px;background:#eef1f1;color:#425158;border:1px solid #d6dddf;box-shadow:none;font-size:.78rem}
+.priority-actions button:hover:not(:disabled){background:#e2e9ea}
+.auto-summary{padding:9px 10px;border-radius:7px;background:#f3f6f5;color:#53666b;font-size:.78rem;line-height:1.6}
+.auto-width-panel{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f8faf9}
+.auto-width-panel h3{font-size:.86rem;margin:0;color:#34464d}
+.auto-width-list{display:grid;gap:7px}
+.auto-width-row{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:10px;align-items:center;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:#fff}
+.auto-width-row label{display:block;font-size:.82rem;font-weight:600}
+.auto-width-row input{padding:6px 8px!important;text-align:center}
+.auto-width-note{font-size:.75rem;color:var(--text-muted);line-height:1.55}
+.overlay-pattern-panel{display:grid;gap:9px;padding:12px;border:1px solid #cbdcde;border-radius:9px;background:#edf4f4}
+.overlay-pattern-actions{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;align-items:end}
+.overlay-pattern-actions label{min-width:0}
+.overlay-pattern-actions button{padding:8px 10px;white-space:nowrap}
+.overlay-copy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.overlay-copy-group{display:grid;gap:6px;padding:9px;border:1px solid #d4e0e1;border-radius:8px;background:rgba(255,255,255,.72);min-width:0}
+.overlay-copy-group strong{font-size:.8rem;color:#34464d}
+.overlay-copy-group .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.overlay-copy-group button{padding:7px 8px;font-size:.78rem;white-space:normal}
+.overlay-pattern-panel .footnote{color:#53666b}
+.composite-panel{display:grid;gap:10px;padding:13px;border:1px solid #cbdcde;border-radius:9px;background:#f7faf9}
+.composite-parts{display:grid;gap:9px}
+.composite-part{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.composite-part-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.composite-part-head strong{font-size:.84rem}
+.composite-part-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.composite-part-fields label{font-size:.76rem;min-width:0}
+.composite-part-fields input,.composite-part-fields select{padding:6px 7px;font-size:.82rem}
+.composite-part-remove{padding:4px 9px;background:#f2eaea;color:#904848;border:1px solid #e3cccc;box-shadow:none}
+.composite-part-help{font-size:.75rem;color:var(--text-muted);line-height:1.55}
+@media(max-width:560px){.composite-part-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.overlay-copy-grid{grid-template-columns:1fr}}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.station-grid{grid-template-columns:1fr 1fr}.management-grid{grid-template-columns:1fr}}
+@media(max-width:560px){
+  .header{align-items:flex-start;flex-direction:column}.wrap{width:calc(100% - 20px);margin-top:10px}
+  .panel{padding:14px}.form-grid,.station-grid{grid-template-columns:1fr 1fr}
+  .panel-head{flex-direction:column}.row button{flex:1 1 auto;justify-content:center}
+  .field-choice-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <div><h1>駅レイアウト JSON 生成ツール</h1><p>発車標の「欄の種類」と配置だけを定義します。</p></div>
+  <span class="tag">番線・表示の階層管理対応</span>
+</header>
+<main class="wrap">
+  <section class="panel">
+    <div class="panel-head"><h2>1. 駅情報</h2><span class="muted">生成されるJSONの id / name に使用</span></div>
+    <div class="form-grid station-grid">
+      <label>駅ID<input id="stationId" type="text" value="tokyo" placeholder="例: tokyo" autocomplete="off"><small>半角英数字、ハイフン、アンダースコア</small></label>
+      <label>駅名<input id="stationName" type="text" value="東京駅" placeholder="例: 東京駅"></label>
+    </div>
+  </section>
 
+  <section class="panel">
+    <div class="panel-head"><h2>2. 番線・表示枠の管理</h2><span class="muted">駅 → 番線 → 表示 の階層で管理</span></div>
+
+    <div class="management-grid">
+      <div class="management-group">
+        <h3>番線の管理</h3>
+        <label>編集中の番線<select id="platformSelect"></select></label>
+        <label>番線名<input id="platformName" type="text" value="1番線" placeholder="例: 1番線"></label>
+        <div class="management-actions">
+          <button id="addPlatform" class="primary" type="button">＋ 番線を追加</button>
+          <button id="duplicatePlatform" class="subtle" type="button">番線を複製</button>
+          <button id="deletePlatform" class="danger" type="button">番線を削除</button>
+        </div>
+        <p class="footnote">1番線・2番線・3番線など、ホームや番線ごとに発車標をまとめます。</p>
+      </div>
+
+      <div class="management-group">
+        <h3>表示の管理</h3>
+        <label>編集中の表示<select id="displaySelect"></select></label>
+        <label>表示名<input id="displayName" type="text" value="1表示目" placeholder="例: 1表示目"></label>
+        <div class="management-actions">
+          <button id="addDisplay" type="button">＋ 表示を追加</button>
+          <button id="duplicateDisplay" class="subtle" type="button">表示を複製</button>
+          <button id="deleteDisplay" class="danger" type="button">表示を削除</button>
+        </div>
+        <p class="footnote">選択中の番線の中に、1表示目・2表示目などを登録します。</p>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <label>横幅（8～27マス）<input id="displayWidth" type="number" min="8" max="27" step="1" value="12"></label>
+      <label>発車標の段数<select id="displayHeight"><option value="1">1段</option><option value="2" selected>2段</option><option value="3">3段</option></select></label>
+      <label>表示切替時間（秒）<input id="displayDuration" type="number" min="0.5" max="3600" step="0.5" value="6"></label>
+      <p class="stage-note">1段目は選択中の列車、2段目は次の列車、3段目はその次の列車を表示します。段数を増やすと、その分だけ発車標に表示する列車が増えます。</p>
+      <label>点滅点灯時間（秒）<input id="blinkOnTime" type="number" min="0.01" max="60" step="0.01" value="0.5"></label>
+      <label>点滅消灯時間（秒）<input id="blinkOffTime" type="number" min="0.01" max="60" step="0.01" value="0.5"></label>
+      <label>標準言語<select id="defaultLanguage"><option value="ja">日本語</option><option value="en">英語</option><option value="auto">自動切替</option></select></label>
+    </div>
+    <p class="footnote" style="margin-top:12px">表示ごとに横幅・段数・切替時間などを個別に設定できます。</p>
+  </section>
+
+  <div class="info-box operation-guide">
+    <div class="operation-guide-title">基本の使い方</div>
+    <div class="operation-guide-steps">
+      <div class="operation-guide-step"><strong>1. 段数を決める</strong>発車標が1段・2段・3段のどれかを選びます。</div>
+      <div class="operation-guide-step"><strong>2. 欄を作る</strong>種別・行先などを選びます。条件で中身を切り替える欄は「複合欄」を使います。</div>
+      <div class="operation-guide-step"><strong>3. 位置を決める</strong>配置ボタンを押して、右の発車標で置きたいマスをクリックします。</div>
+    </div>
+    <p class="footnote">通常は「全段に同じ欄を配置」をオンにしておけば、同じ列構成を全段にまとめて作れます。段ごとに違う欄を置く場合だけオフにしてください。</p>
+  </div>
+
+  <div class="workspace">
+    <section class="panel editor">
+      <div><h2>3. 配置する項目</h2><p class="footnote">欄の内容と見た目を設定し、「この欄を配置」を押して発車標の置きたい列をクリックします。通常は全段に同じ欄を配置し、段ごとに違う欄だけ個別に配置します。</p></div>
+      <details class="advanced-settings">
+        <summary>表示条件でレイアウト全体を切り替える（高度な設定）</summary>
+        <div class="overlay-pattern-panel">
+        <label>編集中の重ね合わせパターン<select id="overlayPatternSelect"></select></label>
+        <div class="overlay-pattern-actions">
+          <label>このパターンを表示する条件<select id="overlayConditionField"></select></label>
+          <button id="addOverlayPatternButton" type="button">＋追加</button>
+          <button id="deleteOverlayPatternButton" class="subtle" type="button">削除</button>
+        </div>
+        <p class="footnote">基本パターンは条件に合う追加パターンがない列車で表示します。追加パターンは、指定した項目に時刻表データがある列車で表示します。複数の条件が合う場合は、上に登録した追加パターンを優先します。</p>
+        <div class="overlay-copy-grid">
+          <div class="overlay-copy-group">
+            <strong>欄をコピー</strong>
+            <div class="row"><button id="copyOverlayPlacementButton" class="subtle" type="button" disabled>選択欄をコピー</button><button id="pasteOverlayPlacementButton" class="subtle" type="button" disabled>欄を貼り付け</button></div>
+          </div>
+          <div class="overlay-copy-group">
+            <strong>パターン全体をコピー</strong>
+            <div class="row"><button id="copyOverlayPatternButton" class="subtle" type="button">全欄をコピー</button><button id="pasteOverlayPatternButton" class="subtle" type="button" disabled>全欄を貼り付け</button></div>
+          </div>
+        </div>
+        <p class="footnote">コピーした欄は元の位置・幅・色・言語などを保ったまま、別パターンの同じ座標に貼り付けます。パターン全体の貼り付けは、コピー先に重なる欄がない場合に追加します。</p>
+        </div>
+      </details>
+      <label class="checkline mode-toggle"><input id="compositeMode" type="checkbox">複合欄を作る（1つの場所に複数項目をまとめる）</label>
+      <div id="compositePanel" class="composite-panel" hidden>
+        <div><strong>この欄に入れる部品</strong><p class="footnote">項目ごとに「左から何マス目に置くか」「何マス使うか」「どんな列車で表示するか」を決めます。部品同士の幅が違っていても構いません。同じ位置に重ねた部品は、表示条件に応じて切り替わります。</p></div>
+        <div id="compositePartsList" class="composite-parts"></div>
+        <div class="row"><button id="addCompositePartButton" class="subtle" type="button">＋ 部品を追加</button></div>
+        <p class="composite-part-help">例：路線名を左から1マス目に2マス、種別を3マス目に2マス。列車名がある列車では、同じ場所に列車名を3マスで表示。グリーン車がある列車だけ、5マス目にグリーン車マークを表示できます。</p>
+        <p id="compositeSummary" class="auto-summary">まだ部品がありません。</p>
+      </div>
+      <label id="fixedItemGroup">表示する項目<select id="itemType">
+        <option value="type">種別欄</option><option value="destination">行先欄</option><option value="time">発車時刻欄</option><option value="line">路線名欄</option><option value="trainName">列車名欄</option><option value="trainNumber">号数欄</option><option value="platform">のりば欄</option><option value="door">ドア数欄</option><option value="cars">両数欄</option><option value="delay">遅れ欄</option><option value="next">先発・後発欄</option><option value="first">始発表示欄</option><option value="greenCar">グリーン車案内欄</option><option value="approach">電車接近表示欄</option>
+      </select></label>
+      <label class="checkline mode-toggle"><input id="autoFieldMode" type="checkbox">列車ごとに表示項目を自動選択する</label>
+      <div id="autoFieldPanel" class="auto-field-panel" hidden>
+        <div><h3>この欄に表示する候補</h3><p class="footnote">複数選択してください。列車データに値がある候補のうち、優先順位が最も高いものを表示します。</p></div>
+        <div id="autoFieldChoices" class="field-choice-grid"></div>
+        <div><h3>優先順位</h3><p class="footnote">上にある項目ほど優先されます。矢印で順番を変更できます。</p></div>
+        <ol id="autoFieldPriorityList" class="priority-list"></ol>
+        <p id="autoFieldSummary" class="auto-summary" aria-live="polite">候補を2種類以上選んでください。</p>
+              </div>
+      <label id="fixedWidthGroup">幅（マス）<input id="itemWidth" type="number" min="1" max="27" step="1" value="3"><small id="widthHelp">配置する欄の横幅です。</small></label>
+      <div id="autoFieldWidthPanel" class="auto-width-panel" hidden>
+        <h3>項目ごとの幅</h3>
+        <p class="auto-width-note">項目ごとに別々のマス数を設定できます。配置枠は、候補のうち最も幅が大きい項目に合わせて確保します。</p>
+        <div id="autoFieldWidths" class="auto-width-list"></div>
+      </div>
+      <div id="commonColorFields" class="color-fields">
+        <label>文字色<input id="itemColor" type="color" value="#ff8000"></label>
+        <label>背景色<input id="backgroundColor" type="color" value="#000000"></label>
+      </div>
+      <label>言語<select id="itemLanguage"><option value="default">表示枠の標準設定に従う</option><option value="ja">日本語</option><option value="en">英語</option><option value="auto">自動切替</option></select></label>
+      <label class="checkline"><input id="itemBlink" type="checkbox">点滅させる</label>
+      <div class="divider"></div>
+      <label class="checkline all-rows-toggle"><input id="placeAllRows" type="checkbox" checked>この欄を全段に配置する</label>
+      <p class="footnote">オン：同じ位置・設定の欄を1～3段すべてに配置します。オフ：クリックした段だけに配置します。</p>
+      <button id="placeButton" class="primary" type="button">＋ この欄を配置</button>
+      <button id="moveButton" type="button" disabled>選択項目を移動</button>
+      <button id="applyButton" type="button" disabled>選択項目に設定を反映</button>
+      <button id="deleteItemButton" class="danger" type="button" disabled>選択項目を削除</button>
+      <button id="cancelButton" class="subtle" type="button" hidden>配置モードを中止</button>
+      <button id="deselectButton" class="subtle" type="button" disabled>選択を解除</button>
+      <p id="editorStatus" class="status" role="status">項目の種類を選んで配置を始められます。</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h2>4. 発車標レイアウト</h2><p class="footnote">左側の「1段目・2段目・3段目」が列車の順番です。配置モード中に空きマスをクリックすると、その列に欄を置きます。既存の欄をクリックすると編集できます。</p></div><strong id="gridDimensions" class="muted">12マス × 2段</strong></div>
+      <div class="canvas-scroll"><div id="layoutGrid" class="layout-grid" aria-label="発車標配置グリッド"></div></div>
+      <p id="gridStatus" class="status" style="margin-top:10px"></p>
+      <div class="divider" style="margin:12px 0"></div>
+      <h2>配置済み項目</h2>
+      <div id="placementList" class="preview-grid"></div>
+    </section>
+  </div>
+
+  <section class="panel output">
+    <div class="panel-head"><h2>5. JSON / ZIPの出力</h2><div class="row"><button id="previewButton" type="button">JSONを生成・確認</button><button id="downloadButton" class="success" type="button">JSONをダウンロード</button><button id="downloadZipButton" type="button">ZIPをダウンロード</button></div></div>
+    <p class="footnote" style="margin-bottom:10px">JSONは駅 → 番線 → 表示の階層です。ZIPにはレイアウトJSONと駅一覧に追加する <code>stations-entry.json</code> の2つのJSONファイルだけを格納します。</p>
+    <label>駅レイアウトJSON<textarea id="jsonOutput" rows="18" readonly spellcheck="false" placeholder="「JSONを生成・確認」を押すとここに表示されます"></textarea></label>
+    <div style="height:12px"></div>
+    <div class="panel-head"><div><strong style="font-size:.88rem">駅一覧 index.json に追加する項目</strong><p class="footnote">既存の配列にこのオブジェクトを追加してください。</p></div><button id="copyIndexButton" type="button" disabled>追加項目をコピー</button></div>
+    <textarea id="indexEntry" rows="4" readonly spellcheck="false" placeholder="JSONを生成すると表示されます"></textarea>
+    <p id="outputStatus" class="status" style="margin-top:9px" role="status"></p>
+  </section>
+</main>
+<script>
+'use strict';
+
+// item は「時刻表のどの種類の情報を表示する欄か」を示す識別子。
+// 行先名・発車時刻・種別名などの実データは、このJSONには保存しない。
+const ITEM = {
+  type:{name:'種別',defaultWidth:3,minWidth:1,maxWidth:3,color:'#FF8000',blink:false},
+  destination:{name:'行先',defaultWidth:5,minWidth:3,maxWidth:6,color:'#FF8000',blink:false},
+  time:{name:'発車時刻',defaultWidth:3,minWidth:2,maxWidth:4,color:'#00FF00',blink:false},
+  line:{name:'路線名',defaultWidth:4,minWidth:2,maxWidth:4,color:'#FF8000',blink:false},
+  trainName:{name:'列車名',defaultWidth:5,minWidth:3,maxWidth:7,color:'#FF0000',blink:false},
+  trainNumber:{name:'号数',defaultWidth:2,minWidth:2,maxWidth:2,color:'#FF0000',blink:false},
+  platform:{name:'のりば',defaultWidth:1,minWidth:1,maxWidth:1,color:'#FF8000',blink:false},
+  door:{name:'ドア数',defaultWidth:2,minWidth:2,maxWidth:3,color:'#00FF00',blink:false},
+  cars:{name:'両数',defaultWidth:2,minWidth:2,maxWidth:2,color:'#00FF00',blink:false},
+  delay:{name:'遅れ',defaultWidth:3,minWidth:3,maxWidth:4,color:'#FF0000',blink:false},
+  next:{name:'先発・後発',defaultWidth:2,minWidth:2,maxWidth:4,color:'#FF8000',blink:false},
+  first:{name:'始発',defaultWidth:2,minWidth:1,maxWidth:3,color:'#FF0000',blink:false},
+  greenCar:{name:'グリーン車',defaultWidth:1,minWidth:1,maxWidth:1,color:'#00FF00',blink:false},
+  approach:{name:'電車接近表示',defaultWidth:12,minWidth:8,maxWidth:27,color:'#FF0000',blink:true}
+};
+const AUTO_ITEM_KEYS = Object.keys(ITEM).filter(key => !['time','approach'].includes(key));
+
+let platformCounter = 1;
+let displayCounter = 1;
+let uidCounter = 1;
+let platforms = [newPlatform(1)];
+let activePlatform = 0;
+let activeDisplay = 0;
+let selectedUid = null;
+let mode = null; // null / new / move
+let pending = null;
+let selectedAutoFields = [];
+let selectedAutoWidths = {};
+let compositeDraftParts = [];
+let activeOverlayPatternId = null;
+let overlayPatternCounter = 1;
+let overlayPlacementClipboard = null;
+let overlayPatternClipboard = null;
+const $ = id => document.getElementById(id);
+
+function baseOverlayPatterns(){return [{id:"pattern-1",name:"基本パターン",conditionField:""}];}
+function ensureOverlayPatterns(display=current()){
+  if(!Array.isArray(display.overlayPatterns)||display.overlayPatterns.length===0)display.overlayPatterns=baseOverlayPatterns();
+  const seen=new Set();
+  display.overlayPatterns=display.overlayPatterns.map((pattern,index)=>{
+    let id=String(pattern?.id||`pattern-${index+1}`);
+    if(seen.has(id))id=`pattern-${index+1}-${seen.size}`;
+    seen.add(id);
+    const conditionField=index===0?"":(AUTO_ITEM_KEYS.includes(pattern?.conditionField)?pattern.conditionField:"trainName");
+    const name=String(pattern?.name|| (index===0?"基本パターン":`パターン${index+1}`));
+    const numeric=Number((id.match(/pattern-(\d+)/)||[])[1]||0);overlayPatternCounter=Math.max(overlayPatternCounter,numeric);
+    return {id,name,conditionField};
+  });
+  const validIds=new Set(display.overlayPatterns.map(pattern=>pattern.id));
+  for(const placed of display.placedItems){if(!validIds.has(placed.overlayGroup))placed.overlayGroup=display.overlayPatterns[0].id;}
+  if(!display.overlayPatterns.some(pattern=>pattern.id===activeOverlayPatternId))activeOverlayPatternId=display.overlayPatterns[0].id;
+  return display.overlayPatterns;
+}
+function activeOverlayPattern(){const patterns=ensureOverlayPatterns();return patterns.find(pattern=>pattern.id===activeOverlayPatternId)||patterns[0];}
+function renderOverlayPatternControls(){
+  const patterns=ensureOverlayPatterns(),select=$("overlayPatternSelect"),condition=$("overlayConditionField");
+  select.replaceChildren();
+  patterns.forEach(pattern=>{const option=document.createElement("option");option.value=pattern.id;option.textContent=pattern.name;select.append(option);});
+  select.value=activeOverlayPatternId;
+  condition.replaceChildren();
+  const fallback=document.createElement("option");fallback.value="";fallback.textContent="基本パターン（条件に合わない場合）";condition.append(fallback);
+  AUTO_ITEM_KEYS.forEach(key=>{const option=document.createElement("option");option.value=key;option.textContent=`${ITEM[key].name}がある列車`;condition.append(option);});
+  const currentPattern=activeOverlayPattern();condition.value=currentPattern.conditionField;
+  condition.disabled=currentPattern===patterns[0];
+  $("deleteOverlayPatternButton").disabled=currentPattern===patterns[0];
+  const patternId=currentPattern.id;
+  const currentPatternItems=current().placedItems.filter(p=>(p.overlayGroup||patterns[0].id)===patternId);
+  $("copyOverlayPlacementButton").disabled=!selected()||(selected().overlayGroup||patterns[0].id)!==patternId;
+  $("pasteOverlayPlacementButton").disabled=!overlayPlacementClipboard;
+  $("copyOverlayPatternButton").disabled=currentPatternItems.length===0;
+  $("pasteOverlayPatternButton").disabled=!overlayPatternClipboard||overlayPatternClipboard.length===0;
+}
+function addOverlayPattern(){
+  const display=current();ensureOverlayPatterns(display);
+  const number=++overlayPatternCounter,id=`pattern-${number}`;
+  display.overlayPatterns.push({id,name:`パターン${display.overlayPatterns.length+1}`,conditionField:"trainName"});
+  activeOverlayPatternId=id;selectedUid=null;mode=null;pending=null;render();
+  status("editorStatus","重ね合わせパターンを追加しました。条件を選び、このパターン内に項目を配置してください。","ok");
+}
+function deleteOverlayPattern(){
+  const display=current(),patterns=ensureOverlayPatterns(display),pattern=activeOverlayPattern();
+  if(pattern===patterns[0])return;
+  display.placedItems=display.placedItems.filter(placed=>placed.overlayGroup!==pattern.id);
+  display.overlayPatterns=patterns.filter(item=>item.id!==pattern.id);
+  activeOverlayPatternId=display.overlayPatterns[0].id;selectedUid=null;mode=null;pending=null;render();
+  status("editorStatus",`${pattern.name}と、その中の配置項目を削除しました。`,"ok");
+}
+
+function clonePlacementData(placed){
+  return {...placed,itemOptions:Array.isArray(placed.itemOptions)?[...placed.itemOptions]:undefined,itemWidths:placed.itemWidths?{...placed.itemWidths}:undefined,compositeParts:Array.isArray(placed.compositeParts)?placed.compositeParts.map(part=>({...part})):undefined};
+}
+function copyOverlayPlacement(){
+  const placed=selected();if(!placed)return;
+  overlayPlacementClipboard=clonePlacementData(placed);
+  renderOverlayPatternControls();
+  status("editorStatus",`${labelOf(placed)}をコピーしました。別の重ね合わせパターンに切り替えて貼り付けてください。`,"ok");
+}
+function pasteOverlayPlacement(){
+  const display=current(),pattern=activeOverlayPattern();
+  if(!overlayPlacementClipboard)return;
+  const pasted=clonePlacementData(overlayPlacementClipboard);
+  pasted.uid=`placed-${uidCounter++}`;pasted.rowGroupId=null;pasted.overlayGroup=pattern.id;
+  const width=widthOf(pasted,display.width);
+  if(!Number.isInteger(pasted.x)||!Number.isInteger(pasted.y)||pasted.x<0||pasted.y<0||pasted.y>=display.height||pasted.x+width>display.width)
+    throw Error("コピー元の配置位置が、貼り付け先の表示枠からはみ出します。");
+  if(overlap(pasted.x,pasted.y,width,null,pattern.id))
+    throw Error("貼り付け先の同じ位置に欄があります。空いている重ね合わせパターンに貼り付けてください。");
+  display.placedItems.push(pasted);selectedUid=pasted.uid;mode=null;pending=null;
+  fillForm(pasted);render();
+  status("editorStatus",`${labelOf(pasted)}を同じ位置に貼り付けました。`,"ok");
+}
+function copyOverlayPattern(){
+  const display=current(),pattern=activeOverlayPattern(),patterns=ensureOverlayPatterns(display),fallbackId=patterns[0].id;
+  const items=display.placedItems.filter(p=>(p.overlayGroup||fallbackId)===pattern.id).map(clonePlacementData);
+  if(!items.length){status("editorStatus","このパターンにはコピーできる欄がありません。","error");return;}
+  overlayPatternClipboard=items;renderOverlayPatternControls();
+  status("editorStatus",`${pattern.name}の全${items.length}欄をコピーしました。貼り付け先のパターンに切り替えてください。`,"ok");
+}
+function pasteOverlayPattern(){
+  const display=current(),pattern=activeOverlayPattern(),patterns=ensureOverlayPatterns(display),fallbackId=patterns[0].id;
+  if(!overlayPatternClipboard||overlayPatternClipboard.length===0)return;
+  const rowGroupIds=new Map();
+  const pastedItems=overlayPatternClipboard.map(source=>{
+    const pasted=clonePlacementData(source);pasted.uid=`placed-${uidCounter++}`;pasted.overlayGroup=pattern.id;
+    if(source.rowGroupId){if(!rowGroupIds.has(source.rowGroupId))rowGroupIds.set(source.rowGroupId,`row-group-${uidCounter++}`);pasted.rowGroupId=rowGroupIds.get(source.rowGroupId);}
+    else pasted.rowGroupId=null;
+    return pasted;
+  });
+  const pendingItems=[];
+    const details=p.itemOptions.map(key=>`${ITEM[key]?.name||key}${Number(p.itemWidths?.[key]??p.widthUnits)||1}マス`).join(' / ');
+    return `${details}（配置幅${widthOf(p,frameWidth)}マス）`;
+  }
+  return `幅${widthOf(p,frameWidth)}マス`;
+}
+function render(){
+  const d=current();ensureOverlayPatterns(d);renderOverlayPatternControls();
+  const grid=$('layoutGrid');grid.replaceChildren();
+  grid.style.gridTemplateColumns=`76px repeat(${d.width},58px)`;
+  grid.style.gridTemplateRows=`repeat(${d.height},64px)`;
+  $('gridDimensions').textContent=`${d.width}マス × ${d.height}段`;
+  const rowHints=['選択中の列車','次の列車','その次の列車'];
+  const visiblePatternItems=d.placedItems.filter(p=>(p.overlayGroup||d.overlayPatterns[0].id)===activeOverlayPatternId);
+  const byCell=new Map();
+  for(const p of visiblePatternItems){for(let xx=p.x;xx<p.x+widthOf(p,d.width);xx++)byCell.set(`${xx},${p.y}`,p);}
+  for(let y=0;y<d.height;y++){
+    const rowLabel=document.createElement('div');rowLabel.className='grid-row-label';rowLabel.style.gridColumn='1';rowLabel.style.gridRow=String(y+1);
+    const rowTitle=document.createElement('strong');rowTitle.textContent=`${y+1}段目`;
+    const rowHint=document.createElement('span');rowHint.textContent=rowHints[y]||'';
+    rowLabel.append(rowTitle,rowHint);grid.append(rowLabel);
+    let x=0;while(x<d.width){
+      const p=byCell.get(`${x},${y}`);
+      if(p){
+        const w=widthOf(p,d.width),b=document.createElement('button');b.type='button';
+        b.className='placed-cell'+(p.uid===selectedUid?' selected':'');
+        b.style.gridColumn=`${p.x+2} / span ${w}`;b.style.gridRow=String(y+1);
+        b.style.background=p.backgroundColor;b.style.color=p.color;b.dataset.uid=p.uid;
+        const title=document.createElement('strong');title.textContent=labelOf(p);
+        const description=document.createElement('span');description.textContent=`${p.x+1}列目・幅${widthDescription(p,d.width)}`;
+        b.append(title,description);grid.append(b);x+=w;
+      }else{
+        const b=document.createElement('button');b.type='button';b.className='empty-cell';
+        b.style.gridColumn=String(x+2);b.style.gridRow=String(y+1);
+        b.dataset.x=String(x);b.dataset.y=String(y);b.textContent=String(x+1);
+        b.title=`${x+1}列目・${y+1}段目`;grid.append(b);x++;
+      }
+    }
+  }
+  $('gridStatus').textContent=`編集中：${visiblePatternItems.length}欄 / 全パターン合計：${d.placedItems.length}欄。欄をクリックすると編集できます。`;
+  const list=$('placementList');list.replaceChildren();
+  if(!d.placedItems.length){const n=document.createElement('p');n.className='empty-note';n.textContent='欄はまだ配置されていません。左側で項目を選び、配置ボタンを押してください。';list.append(n);}
+  else{
+    const grouped=new Map();
+    d.placedItems.forEach(p=>{const key=p.rowGroupId||`single-${p.uid}`;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(p);});
+    let index=0;
+    grouped.forEach(items=>{
+      const p=items[0],row=document.createElement('div');row.className='preview-box';
+      row.style.display='flex';row.style.alignItems='center';row.style.justifyContent='space-between';row.style.gap='10px';
+      const t=document.createElement('span');const patternName=d.overlayPatterns.find(pattern=>pattern.id===(p.overlayGroup||d.overlayPatterns[0].id))?.name||'基本パターン';
+      const stageLabel=items.length>1?`全${items.length}段共通`:`${p.y+1}段目`;
+      t.textContent=`${++index}. [${patternName}] ${labelOf(p)}（${p.x+1}列・${stageLabel}・${widthDescription(p,d.width)}）`;t.style.fontSize='.82rem';
+      const b=document.createElement('button');b.type='button';b.textContent='選択';b.addEventListener('click',()=>selectPlacement(p.uid));row.append(t,b);list.append(row);
+    });
+  }
+  populateDisplays();setControls();
+}
+function serializeDisplayPlacedItems(d){
+  return d.placedItems.flatMap(p=>{
+    const overlayGroup=p.overlayGroup||d.overlayPatterns[0].id;
+    if(p.item==='composite')return (p.compositeParts||[]).map((part,index)=>({
+      item:part.item,overlayGroup,x:p.x+part.offset,y:p.y,widthUnits:part.widthUnits,
+      color:part.color,backgroundColor:part.backgroundColor,language:p.language||'default',blink:!!p.blink,
+      conditionField:part.conditionField||'',conditionMode:part.conditionField?(part.conditionMode||'present'):'present',
+      compositeGroup:p.uid||`composite-${index}`
+    }));
+    return [{
+      item:p.item,overlayGroup,
+      ...(Array.isArray(p.itemOptions)&&p.itemOptions.length>1?{itemOptions:[...p.itemOptions],itemWidths:{...p.itemWidths}}:{}),
+      x:p.x,y:p.y,widthUnits:p.item==='approach'?d.width:widthOf(p,d.width),
+      color:p.color,backgroundColor:p.backgroundColor,language:p.language||'default',blink:!!p.blink
+    }];
+  });
+}
+function buildJSON(){
+  const id=$('stationId').value.trim(),name=$('stationName').value.trim();
+  if(!/^[A-Za-z0-9_-]+$/.test(id))throw Error('駅IDは半角英数字・ハイフン・アンダースコアで入力してください。');
+  if(!name)throw Error('駅名を入力してください。');
+  formToDisplay();
+  savePlatformName();
+
+  const out={
+    version:2,
+    id,
+    name,
+    platforms:platforms.map(platform=>({
+      id:platform.id,
+      name:platform.name,
+      displays:platform.displays.map(d=>({
+        id:d.id,
+        name:d.name,
+        width:d.width,
+        height:d.height,
+        duration:d.duration,
+        blinkOnTime:d.blinkOnTime,
+        blinkOffTime:d.blinkOffTime,
+        defaultLanguage:d.defaultLanguage,
+        overlayPatterns:d.overlayPatterns.map(pattern=>({...pattern})),
+        placedItems:serializeDisplayPlacedItems(d)
+      }))
+    }))
+  };
+
+  // 各番線・各表示について、座標・枠外配置・重なりを検証する。
+  out.platforms.forEach((platform,pi)=>{
+    if(!platform.name.trim())throw Error(`${pi+1}番線の名前を入力してください。`);
+    if(!platform.displays.length)throw Error(`${platform.name}に表示がありません。`);
+    platform.displays.forEach((d,di)=>{
+      d.placedItems.forEach((p,i)=>{
+        const options=Array.isArray(p.itemOptions)&&p.itemOptions.length>1?p.itemOptions:[p.item];
+        const isAuto=options.length>1;
+        if(!ITEM[p.item]||options[0]!==p.item||options.some(key=>!ITEM[key]))throw Error(`${platform.name}・${d.name}の${i+1}番目の欄の種類が不正です。`);
+        if(isAuto&&(options.some(key=>!AUTO_ITEM_KEYS.includes(key))||new Set(options).size!==options.length))throw Error('自動選択には重複のない通常の文字項目を2種類以上指定してください。');
+        const widths=options.map(key=>{
+          const definition=ITEM[key],value=isAuto?Number(p.itemWidths?.[key]??p.widthUnits):Number(p.widthUnits);
+          if(!Number.isInteger(value)||value<definition.minWidth||value>definition.maxWidth||value>d.width)throw Error(`${platform.name}・${d.name}の${definition.name}の幅が条件に合いません。`);
+          return value;
+        });
+        const w=p.item==='approach'?d.width:Math.max(...widths);
+        if(!Number.isInteger(p.x)||!Number.isInteger(p.y)||p.x<0||p.y<0||p.y>=d.height||p.x+w>d.width)
+          throw Error(`${platform.name}・${d.name}の${i+1}番目の欄が表示枠外です。`);
+        if(p.item==='approach'&&p.x!==0)throw Error('電車接近表示欄は左端から配置してください。');
+        if(p.conditionField&&!AUTO_ITEM_KEYS.includes(p.conditionField))throw Error(`${platform.name}・${d.name}の表示条件の項目が不正です。`);
+        if(!['present','missing'].includes(p.conditionMode||'present'))throw Error(`${platform.name}・${d.name}の表示条件が不正です。`);
+      });
+      for(let i=0;i<d.placedItems.length;i++)for(let j=i+1;j<d.placedItems.length;j++){
+        const a=d.placedItems[i],b=d.placedItems[j],aw=widthOf(a,d.width),bw=widthOf(b,d.width);
+        const overlaps=a.y===b.y&&a.x<b.x+bw&&a.x+aw>b.x;
+        const samePattern=(a.overlayGroup||d.overlayPatterns?.[0]?.id)===(b.overlayGroup||d.overlayPatterns?.[0]?.id);
+        const exclusive=a.compositeGroup&&a.compositeGroup===b.compositeGroup&&a.conditionField&&a.conditionField===b.conditionField&&(a.conditionMode||'present')!==(b.conditionMode||'present');
+        if(samePattern&&overlaps&&!exclusive)throw Error(`${platform.name}・${d.name}の同じパターン内で欄同士が重なっています。`);
+      }
+    });
+  });
+  return {out,id,name};
+}
+function renderOutput(){
+  try{const {out,id,name}=buildJSON();$('jsonOutput').value=JSON.stringify(out,null,4);$('indexEntry').value=JSON.stringify({id,name,file:`${id}.json`},null,4);$('copyIndexButton').disabled=false;status('outputStatus',`${name}のレイアウトJSONを生成しました。具体的な行先・時刻などは含まれていません。`,'ok');return true;}
+  catch(e){status('outputStatus',e.message,'error');return false;}
+}
+function downloadJSON(){if(!renderOutput())return;const id=$('stationId').value.trim(),blob=new Blob([$('jsonOutput').value],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${id}.json`;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);status('outputStatus',`${id}.json をダウンロードしました。`,'ok');}
+function zipCrc32(bytes){
+  let crc=0xffffffff;
+  for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  return (crc^0xffffffff)>>>0;
+}
+function createStoredZip(files){
+  const encoder=new TextEncoder(),localParts=[],centralParts=[];let offset=0;
+  const now=new Date();
+  const dosTime=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|(Math.floor(now.getSeconds()/2)&31);
+  const dosDate=(((Math.max(1980,now.getFullYear())-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|(now.getDate()&31);
+  for(const file of files){
+    const name=encoder.encode(file.name),data=typeof file.data==='string'?encoder.encode(file.data):file.data;
+    if(name.length>65535)throw new Error('ZIP内のファイル名が長すぎます。');
+    const crc=zipCrc32(data),local=new Uint8Array(30+name.length+data.length),lv=new DataView(local.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);
+    lv.setUint16(10,dosTime,true);lv.setUint16(12,dosDate,true);lv.setUint32(14,crc,true);
+    lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);
+    local.set(name,30);local.set(data,30+name.length);localParts.push(local);
+    const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);
+    cv.setUint16(10,0,true);cv.setUint16(12,dosTime,true);cv.setUint16(14,dosDate,true);cv.setUint32(16,crc,true);
+    cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,name.length,true);
+    cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);
+    cv.setUint32(38,0,true);cv.setUint32(42,offset,true);central.set(name,46);centralParts.push(central);offset+=local.length;
+  }
+  const centralSize=centralParts.reduce((sum,part)=>sum+part.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+  if(files.length>65535)throw new Error('ZIP内のファイル数が上限を超えています。');
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);
+  ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);
+  return new Blob([...localParts,...centralParts,end],{type:'application/zip'});
+}
+}
+function triggerBlobDownload(blob,filename){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function downloadLayoutZip(){
+  try{
+    const {out,id,name}=buildJSON(),jsonText=JSON.stringify(out,null,4);
+    const indexEntry=JSON.stringify({id,name,file:`${id}.json`},null,4);
+    const zip=createStoredZip([
+      {name:`data/departureBoardLayouts/${id}.json`,data:jsonText},
+      {name:'stations-entry.json',data:indexEntry}
+    ]);
+    $('jsonOutput').value=jsonText;$('indexEntry').value=indexEntry;$('copyIndexButton').disabled=false;
+    triggerBlobDownload(zip,`${id}_layout.zip`);
+    status('outputStatus',`${id}_layout.zip を作成しました。2つのJSONファイルだけを格納しています。`,'ok');
+  }catch(e){status('outputStatus',e.message,'error');}
+}
+async function copyIndex(){const text=$('indexEntry').value;if(!text)return;try{await navigator.clipboard.writeText(text);status('outputStatus','駅一覧用の項目をコピーしました。','ok');}catch{$('indexEntry').focus();$('indexEntry').select();status('outputStatus','選択した文字列を手動でコピーしてください。');}}
+function events(){
+  $('overlayPatternSelect').addEventListener('change',()=>{try{formToDisplay();activeOverlayPatternId=$('overlayPatternSelect').value;selectedUid=null;mode=null;pending=null;render();}catch(e){status('editorStatus',e.message,'error');renderOverlayPatternControls();}});
+  $('overlayConditionField').addEventListener('change',()=>{const pattern=activeOverlayPattern();if(pattern===ensureOverlayPatterns()[0])return;pattern.conditionField=$('overlayConditionField').value;render();status('editorStatus',`${pattern.name}の表示条件を更新しました。`,'ok');});
+  $('addOverlayPatternButton').addEventListener('click',addOverlayPattern);
+  $('deleteOverlayPatternButton').addEventListener('click',deleteOverlayPattern);
+  $('copyOverlayPlacementButton').addEventListener('click',copyOverlayPlacement);
+  $('pasteOverlayPlacementButton').addEventListener('click',()=>{try{pasteOverlayPlacement();}catch(e){status('editorStatus',e.message,'error');}});
+  $('copyOverlayPatternButton').addEventListener('click',copyOverlayPattern);
+  $('pasteOverlayPatternButton').addEventListener('click',()=>{try{pasteOverlayPattern();}catch(e){status('editorStatus',e.message,'error');}});
+  $('itemType').addEventListener('change',updateItemSettings);
+  $('autoFieldMode').addEventListener('change',()=>{if($('autoFieldMode').checked&&selectedAutoFields.length===0){selectedAutoFields=[$('itemType').value];selectedAutoFields.forEach(key=>ensureAutoWidth(key));}updateItemModeVisibility();updateItemSettings();});
+  $('compositeMode').addEventListener('change',()=>{if($('compositeMode').checked&&!compositeDraftParts.length)compositeDraftParts=[createCompositePart('type',0,ITEM.type.defaultWidth,'','present')];updateItemModeVisibility();renderCompositePartsEditor();});
+  $('addCompositePartButton').addEventListener('click',()=>{const offset=compositeDraftParts.length?Math.max(...compositeDraftParts.map(part=>Number(part.offset||0)+Number(part.widthUnits||1))):0;compositeDraftParts.push(createCompositePart('greenCar',offset,ITEM.greenCar.defaultWidth,'greenCar','present'));renderCompositePartsEditor();});
+  $('placeButton').addEventListener('click',beginPlacement);
+  $('moveButton').addEventListener('click',beginMove);
+  $('applyButton').addEventListener('click',applyChanges);
+  $('deleteItemButton').addEventListener('click',deleteSelected);
+  $('deselectButton').addEventListener('click',deselect);
+  $('cancelButton').addEventListener('click',()=>{mode=null;pending=null;status('editorStatus','配置モードを中止しました。');setControls();});
+
+  $('layoutGrid').addEventListener('click',e=>{
+    const p=e.target.closest('[data-uid]');
+    if(p){selectPlacement(p.dataset.uid);return;}
+    const cell=e.target.closest('[data-x][data-y]');
+    if(cell)finishCell(Number(cell.dataset.x),Number(cell.dataset.y));
+  });
+
+  // 番線の切り替え
+  $('platformSelect').addEventListener('change',()=>{
+    try{
+      const nextPlatform=Number($('platformSelect').value);
+      formToDisplay();
+      savePlatformName();
+      activePlatform=nextPlatform;
+      activeDisplay=0;
+      selectedUid=null;mode=null;pending=null;
+      loadPlatformForm();
+    }catch(e){status('editorStatus',e.message,'error');populatePlatforms();}
+  });
+  $('platformName').addEventListener('change',()=>{
+    try{savePlatformName();}catch(e){status('editorStatus',e.message,'error');$('platformName').value=currentPlatform().name;}
+  });
+
+  $('addPlatform').addEventListener('click',()=>{
+    try{
+      formToDisplay();savePlatformName();
+      platforms.push(newPlatform(nextPlatformNumber()));
+      activePlatform=platforms.length-1;activeDisplay=0;
+      selectedUid=null;mode=null;pending=null;loadPlatformForm();
+    }catch(e){status('editorStatus',e.message,'error');}
+  });
+  $('duplicatePlatform').addEventListener('click',()=>{
+    try{
+      formToDisplay();savePlatformName();
+      const source=currentPlatform();
+      const copy=newPlatform(nextPlatformNumber());
+      copy.name=`${source.name} コピー`;
+      copy.displays=source.displays.map((d,i)=>newDisplay(i+1,d));
+      platforms.push(copy);activePlatform=platforms.length-1;activeDisplay=0;
+      selectedUid=null;mode=null;pending=null;loadPlatformForm();
+    }catch(e){status('editorStatus',e.message,'error');}
+  });
+  $('deletePlatform').addEventListener('click',()=>{
+    if(platforms.length<=1)return;
+    const removed=currentPlatform().name;
+    platforms.splice(activePlatform,1);
+    activePlatform=Math.max(0,activePlatform-1);activeDisplay=0;
+    selectedUid=null;mode=null;pending=null;loadPlatformForm();
+    status('editorStatus',`${removed}を削除しました。`,'ok');
+  });
+
+  // 番線内の表示切り替え
+  $('displaySelect').addEventListener('change',()=>{
+    try{
+      formToDisplay();
+      activeDisplay=Number($('displaySelect').value);
+      selectedUid=null;mode=null;pending=null;loadDisplayForm();
+    }catch(e){status('editorStatus',e.message,'error');populateDisplays();}
+  });
+  ['displayName','displayWidth','displayHeight','displayDuration','blinkOnTime','blinkOffTime','defaultLanguage'].forEach(id=>$(id).addEventListener('change',()=>{
+    try{formToDisplay();render();}catch(e){status('editorStatus',e.message,'error');loadDisplayForm();}
+  }));
+
+  $('addDisplay').addEventListener('click',()=>{
+    try{
+      formToDisplay();savePlatformName();
+      currentPlatform().displays.push(newDisplay(nextDisplayNumber()));
+      activeDisplay=currentPlatform().displays.length-1;
+      selectedUid=null;mode=null;pending=null;loadDisplayForm();
+    }catch(e){status('editorStatus',e.message,'error');}
+  });
+  $('duplicateDisplay').addEventListener('click',()=>{
+    try{
+      formToDisplay();savePlatformName();
+      const source=current();
+      currentPlatform().displays.push(newDisplay(nextDisplayNumber(),source));
+      activeDisplay=currentPlatform().displays.length-1;
+      selectedUid=null;mode=null;pending=null;loadDisplayForm();
+    }catch(e){status('editorStatus',e.message,'error');}
+  });
+  $('deleteDisplay').addEventListener('click',()=>{
+    const list=currentPlatform().displays;
+    if(list.length<=1)return;
+    list.splice(activeDisplay,1);activeDisplay=Math.max(0,activeDisplay-1);
+    selectedUid=null;mode=null;pending=null;loadDisplayForm();
+  });
+
+  $('previewButton').addEventListener('click',renderOutput);
+  $('downloadButton').addEventListener('click',downloadJSON);
+  $('downloadZipButton').addEventListener('click',downloadLayoutZip);
+  $('copyIndexButton').addEventListener('click',copyIndex);
+}
+function init(){events();updateItemSettings();updateItemModeVisibility();renderCompositePartsEditor();populatePlatforms();loadPlatformForm();status('editorStatus','段数を選び、欄を作って配置します。全段共通をオンにすると、同じ欄を1～3段へまとめて配置できます。','ok');}
+init();
+</script>
+</body>
+</html>
+  for(const pasted of pastedItems){
+    const width=widthOf(pasted,display.width);
+    if(!Number.isInteger(pasted.x)||!Number.isInteger(pasted.y)||pasted.x<0||pasted.y<0||pasted.y>=display.height||pasted.x+width>display.width)
+      throw Error("コピー元の欄が貼り付け先の表示枠からはみ出します。");
+    if(overlap(pasted.x,pasted.y,width,null,pattern.id)||pendingItems.some(other=>other.y===pasted.y&&pasted.x<other.x+widthOf(other,display.width)&&pasted.x+width>other.x))
+      throw Error("貼り付け先に重なる欄があります。空のパターン、または配置が重ならないパターンを選んでください。");
+    pendingItems.push(pasted);
+  }
+  display.placedItems.push(...pendingItems);selectedUid=null;mode=null;pending=null;render();
+  status("editorStatus",`${pendingItems.length}欄を元と同じ座標・設定で貼り付けました。必要な欄だけ編集できます。`,"ok");
+}
+
+function newDisplay(n, source=null){
+  const id = `display-${displayCounter++}`;
+  if(source){
+    const patterns=(Array.isArray(source.overlayPatterns)&&source.overlayPatterns.length?source.overlayPatterns:baseOverlayPatterns()).map(p=>({...p}));
+    const fallbackId=patterns[0].id;
+    return {id,name:`${n}表示目`,width:source.width,height:source.height,duration:source.duration,blinkOnTime:source.blinkOnTime,blinkOffTime:source.blinkOffTime,defaultLanguage:source.defaultLanguage,overlayPatterns:patterns,placedItems:source.placedItems.map(p=>({...p,itemOptions:p.itemOptions?[...p.itemOptions]:undefined,itemWidths:p.itemWidths?{...p.itemWidths}:undefined,compositeParts:p.compositeParts?p.compositeParts.map(part=>({...part})):undefined,overlayGroup:p.overlayGroup||fallbackId,uid:`placed-${uidCounter++}`}))};
+  }
+  return {id,name:`${n}表示目`,width:12,height:2,duration:6,blinkOnTime:0.5,blinkOffTime:0.5,defaultLanguage:'ja',overlayPatterns:baseOverlayPatterns(),placedItems:[]};
+}
+function newPlatform(n){
+  return {id:`platform-${platformCounter++}`,name:`${n}番線`,displays:[newDisplay(1)]};
+}
+function currentPlatform(){return platforms[activePlatform];}
+function current(){return currentPlatform().displays[activeDisplay];}
+function nextPlatformNumber(){let n=1;while(platforms.some(p=>p.name===`${n}番線`))n++;return n;}
+function nextDisplayNumber(){let n=1;while(currentPlatform().displays.some(d=>d.name===`${n}表示目`))n++;return n;}
+function status(id,message,type=''){
+  const el=$(id);el.textContent=message;el.classList.remove('error','ok');if(type)el.classList.add(type);
+}
+function displayLabel(d,i){return `${i+1}. ${d.name||`${i+1}表示目}`}`;}
+function populatePlatforms(){
+  const sel=$('platformSelect');sel.replaceChildren();
+  platforms.forEach((p,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=`${i+1}. ${p.name||`${i+1}番線`}`;sel.append(op);});
+  sel.value=String(activePlatform);
+  $('deletePlatform').disabled=platforms.length<=1;
+}
+function populateDisplays(){
+  const sel=$('displaySelect');sel.replaceChildren();
+  currentPlatform().displays.forEach((d,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=displayLabel(d,i);sel.append(op);});
+  sel.value=String(activeDisplay);
+  $('deleteDisplay').disabled=currentPlatform().displays.length<=1;
+}
+function savePlatformName(){
+  const name=$('platformName').value.trim();
+  if(!name)throw Error('番線名を入力してください。');
+  currentPlatform().name=name;
+  populatePlatforms();
+}
+function loadPlatformForm(){
+  $('platformName').value=currentPlatform().name;
+  populatePlatforms();
+  loadDisplayForm();
+}
+function widthOf(p,frameWidth=current().width){
+  if(p.item==='approach')return frameWidth;
+  if(p.item==='composite')return Math.max(1,...(p.compositeParts||[]).map(part=>Number(part.offset||0)+Number(part.widthUnits||1)));
+  const options=Array.isArray(p.itemOptions)&&p.itemOptions.length>1?p.itemOptions:null;
+  if(!options)return Number(p.widthUnits)||1;
+  return Math.max(...options.map(key=>Number(p.itemWidths?.[key]??p.widthUnits)||ITEM[key]?.defaultWidth||1));
+}
+function getItemWidthRange(keys){const ranges=keys.map(key=>ITEM[key]).filter(Boolean);return {min:Math.max(...ranges.map(item=>item.minWidth)),max:Math.min(...ranges.map(item=>item.maxWidth))};}
+function currentFormItemKeys(){return $('autoFieldMode').checked?selectedAutoFields:[$('itemType').value];}
+function ensureAutoWidth(key){
+  const item=ITEM[key];if(!item)return 1;
+  const min=item.minWidth,max=Math.min(item.maxWidth,current().width);
+  let value=Number(selectedAutoWidths[key]);
+  if(!Number.isInteger(value))value=item.defaultWidth;
+  if(max>=min)value=Math.max(min,Math.min(max,value));
+  selectedAutoWidths[key]=value;
+  return value;
+}
+function updateItemWidthLimits(){
+  const auto=$('autoFieldMode').checked,composite=$('compositeMode').checked;
+  $('fixedWidthGroup').hidden=auto||composite;
+  $('autoFieldWidthPanel').hidden=!auto||composite;
+  if(composite){$('itemWidth').disabled=true;return;}
+  if(auto){
+    $('itemWidth').disabled=true;
+    $('widthHelp').textContent='候補ごとに幅を個別設定します。';
+    return;
+  }
+  const item=ITEM[$('itemType').value],width=$('itemWidth');
+  if(!item)return;
+  const min=item.minWidth,max=Math.min(item.maxWidth,current().width);
+  width.min=String(min);width.max=String(max);
+  if(max>=min){const value=Number(width.value)||item.defaultWidth;width.value=String(Math.max(min,Math.min(max,value)));width.disabled=false;}
+  else{width.disabled=true;}
+  $('widthHelp').textContent=`この項目の幅：${min}～${max}マス。`;
+}
+function synchronizeSharedRows(display,height,width){
+  const groups=new Map();
+  display.placedItems.forEach(item=>{if(item.rowGroupId){if(!groups.has(item.rowGroupId))groups.set(item.rowGroupId,[]);groups.get(item.rowGroupId).push(item);}});
+  if(!groups.size)return;
+  const selectedBefore=display.placedItems.find(item=>item.uid===selectedUid),selectedGroupId=selectedBefore?.rowGroupId;
+  const removeIds=new Set(),addItems=[];
+  groups.forEach(members=>{
+    const template=members[0],existingByRow=new Map();
+    members.forEach(item=>{if(item.y>=height)removeIds.add(item.uid);else existingByRow.set(item.y,item);});
+    for(let row=0;row<height;row++){
+      if(existingByRow.has(row))continue;
+      const clone=clonePlacementData(template);clone.uid=`placed-${uidCounter++}`;clone.y=row;
+      const itemWidth=widthOf(clone,width);
+      if(clone.x+itemWidth>width)throw Error('横幅を小さくすると全段共通の欄が枠外になります。');
+      const collision=[...display.placedItems,...addItems].some(other=>
+        !removeIds.has(other.uid)&&!members.some(member=>member.uid===other.uid)&&
+        other.y===row&&(other.overlayGroup||display.overlayPatterns[0].id)===(clone.overlayGroup||display.overlayPatterns[0].id)&&
+        clone.x<other.x+widthOf(other,width)&&clone.x+itemWidth>other.x
+      );
+      if(collision)throw Error(`${row+1}段目に別の欄があるため、全段共通の欄を追加できません。先に配置を整理してください。`);
+      addItems.push(clone);
+    }
+  });
+  if(removeIds.size)display.placedItems=display.placedItems.filter(item=>!removeIds.has(item.uid));
+  display.placedItems.push(...addItems);
+  if(selectedUid&&removeIds.has(selectedUid))selectedUid=display.placedItems.find(item=>item.rowGroupId===selectedGroupId)?.uid||null;
+}
+function formToDisplay(){
+  const d=current();ensureOverlayPatterns(d);const name=$('displayName').value.trim(),w=Number($('displayWidth').value),h=Number($('displayHeight').value),duration=Number($('displayDuration').value),on=Number($('blinkOnTime').value),off=Number($('blinkOffTime').value);
+  if(!name)throw Error('表示名を入力してください。');
+  if(!Number.isInteger(w)||w<8||w>27)throw Error('横幅は8～27マスで入力してください。');
+  if(!Number.isInteger(h)||h<1||h>3)throw Error('発車標の段数は1～3段から選んでください。');
+  if(!Number.isFinite(duration)||duration<0.5||duration>3600)throw Error('表示切替時間は0.5～3600秒で入力してください。');
+  if(!Number.isFinite(on)||on<=0||on>60||!Number.isFinite(off)||off<=0||off>60)throw Error('点滅時間は0より大きく60秒以下にしてください。');
+  for(const p of d.placedItems){
+    if(p.x+widthOf(p,w)>w)throw Error('横幅を小さくすると配置済みの欄が枠外になります。先に欄を移動または削除してください。');
+    if(!p.rowGroupId&&p.y>=h)throw Error('段数を減らすと配置済みの欄が枠外になります。先にその段の欄を移動または削除してください。');
+  }
+  synchronizeSharedRows(d,h,w);
+  Object.assign(d,{name,width:w,height:h,duration,blinkOnTime:on,blinkOffTime:off,defaultLanguage:$('defaultLanguage').value});
+}
+function loadDisplayForm(){
+  const d=current();ensureOverlayPatterns(d);activeOverlayPatternId=d.overlayPatterns[0].id;$('placeAllRows').checked=true;$('displayName').value=d.name;$('displayWidth').value=d.width;$('displayHeight').value=d.height;$('displayDuration').value=d.duration;$('blinkOnTime').value=d.blinkOnTime;$('blinkOffTime').value=d.blinkOffTime;$('defaultLanguage').value=d.defaultLanguage;render();
+}
+function selected(){return current().placedItems.find(p=>p.uid===selectedUid)||null;}
+function createCompositePart(item='type',offset=0,width=null,conditionField='',conditionMode='present'){
+  const definition=ITEM[item]||ITEM.type;
+  return {item,offset,widthUnits:Number(width)||definition.defaultWidth,conditionField,conditionMode,color:definition.color,backgroundColor:'#000000'};
+}
+function compositeItemOptions(){return Object.entries(ITEM).filter(([key])=>key!=='approach');}
+function renderCompositePartsEditor(){
+  const list=$('compositePartsList');if(!list)return;list.replaceChildren();
+  const keys=compositeItemOptions();
+  compositeDraftParts.forEach((part,index)=>{
+    const card=document.createElement('div');card.className='composite-part';
+    const head=document.createElement('div');head.className='composite-part-head';
+    const title=document.createElement('strong');title.textContent=`部品 ${index+1}：${ITEM[part.item]?.name||part.item}`;
+    const remove=document.createElement('button');remove.type='button';remove.className='composite-part-remove';remove.textContent='削除';remove.addEventListener('click',()=>{compositeDraftParts.splice(index,1);renderCompositePartsEditor();});
+    head.append(title,remove);card.append(head);
+    const fields=document.createElement('div');fields.className='composite-part-fields';
+    const addSelect=(labelText,value,options,onChange,className='')=>{
+      const label=document.createElement('label');label.textContent=labelText;if(className)label.className=className;
+      const select=document.createElement('select');
+      options.forEach(option=>{const op=document.createElement('option');op.value=option.value;op.textContent=option.label;select.append(op);});select.value=value;
+      select.addEventListener('change',()=>onChange(select.value));label.append(select);fields.append(label);return select;
+    };
+    const addNumber=(labelText,value,min,max,onChange)=>{
+      const label=document.createElement('label');label.textContent=labelText;const input=document.createElement('input');input.type='number';input.step='1';input.min=String(min);input.max=String(max);input.value=String(value);input.addEventListener('change',()=>onChange(Number(input.value)));label.append(input);fields.append(label);return input;
+    };
+    addSelect('表示する項目',part.item,keys.map(([key,item])=>({value:key,label:item.name})),value=>{const old=ITEM[part.item],next=ITEM[value];part.item=value;part.widthUnits=Math.max(next.minWidth,Math.min(next.maxWidth,part.widthUnits||next.defaultWidth));if(!part.color||part.color===old?.color)part.color=next.color;renderCompositePartsEditor();});
+    addNumber('開始位置（左から何マス目）',Number(part.offset||0)+1,1,current().width,value=>{part.offset=value-1;updateCompositeSummary();});
+    const definition=ITEM[part.item];
+    addNumber('使用する幅（マス）',part.widthUnits,definition.minWidth,Math.min(definition.maxWidth,current().width),value=>{part.widthUnits=value;updateCompositeSummary();});
+    const conditionOptions=[{value:'always',label:'常に表示'}];
+    AUTO_ITEM_KEYS.forEach(key=>{
+      conditionOptions.push({value:`${key}|present`,label:`${ITEM[key].name}の値があるとき`});
+      conditionOptions.push({value:`${key}|missing`,label:`${ITEM[key].name}の値がないとき`});
+    });
+    const selectedCondition=part.conditionField?`${part.conditionField}|${part.conditionMode==='missing'?'missing':'present'}`:'always';
+    addSelect('表示する条件',selectedCondition,conditionOptions,value=>{
+      if(value==='always'){part.conditionField='';part.conditionMode='present';}
+      else{const [field,mode]=value.split('|');part.conditionField=field;part.conditionMode=mode;}
+      renderCompositePartsEditor();
+    },'composite-part-condition');
+    const addColor=(labelText,value,onChange)=>{const label=document.createElement('label');label.textContent=labelText;const input=document.createElement('input');input.type='color';input.value=/^#[0-9a-f]{6}$/i.test(value||'')?value:'#000000';input.addEventListener('input',()=>onChange(input.value.toUpperCase()));label.append(input);fields.append(label);};
+    addColor('文字色',part.color,value=>part.color=value);addColor('背景色',part.backgroundColor,value=>part.backgroundColor=value);
+    card.append(fields);
+    const note=document.createElement('p');note.className='composite-part-help';
+    note.textContent=part.conditionField?`${ITEM[part.conditionField]?.name||part.conditionField}の値が${part.conditionMode==='missing'?'ない':'ある'}列車で表示します。`:'すべての列車で表示します。';
+    card.append(note);list.append(card);
+  });
+  updateCompositeSummary();
+}
+function updateCompositeSummary(){
+  const summary=$('compositeSummary');if(!summary)return;
+  if(!compositeDraftParts.length){summary.textContent='まだ部品がありません。';return;}
+  const width=Math.max(...compositeDraftParts.map(part=>Number(part.offset||0)+Number(part.widthUnits||1)));
+  summary.textContent=`この複合欄の配置幅は ${width} マスです。左端から ${width} マス以内に部品を配置してください。`;
+}
+function getCompositeFormPlacement(){
+  if(!compositeDraftParts.length)throw Error('複合欄に部品を1つ以上追加してください。');
+  const parts=compositeDraftParts.map((source,index)=>{
+    const item=source.item,definition=ITEM[item],offset=Number(source.offset),widthUnits=Number(source.widthUnits);
+    if(!definition||item==='approach')throw Error(`部品${index+1}の項目が不正です。`);
+    if(!Number.isInteger(offset)||offset<0)throw Error(`部品${index+1}の位置は0以上の整数にしてください。`);
+    if(!Number.isInteger(widthUnits)||widthUnits<definition.minWidth||widthUnits>definition.maxWidth)throw Error(`${definition.name}の幅は${definition.minWidth}～${definition.maxWidth}マスにしてください。`);
+    if(source.conditionField&&!AUTO_ITEM_KEYS.includes(source.conditionField))throw Error(`部品${index+1}の条件対象が不正です。`);
+    return {item,offset,widthUnits,conditionField:source.conditionField||'',conditionMode:source.conditionField?(source.conditionMode==='missing'?'missing':'present'):'present',color:source.color||definition.color,backgroundColor:source.backgroundColor||'#000000'};
+  });
+  const widthUnits=Math.max(...parts.map(part=>part.offset+part.widthUnits));
+  if(widthUnits>current().width)throw Error(`複合欄の幅が${current().width}マスを超えています。`);
+  for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){
+    const a=parts[i],b=parts[j],overlap=a.offset<b.offset+b.widthUnits&&a.offset+a.widthUnits>b.offset;
+    const exclusive=a.conditionField&&a.conditionField===b.conditionField&&a.conditionMode!==b.conditionMode;
+    if(overlap&&!exclusive)throw Error(`部品${i+1}と部品${j+1}の配置が重なっています。重ねる場合は同じ条件対象で「値がある／ない」を反対に設定してください。`);
+  }
+  return {item:'composite',compositeParts:parts,widthUnits,overlayGroup:activeOverlayPatternId,color:'#FFFFFF',backgroundColor:'#000000',language:$('itemLanguage').value,blink:$('itemBlink').checked};
+}
+function getFormPlacement(){
+  if($('compositeMode').checked)return getCompositeFormPlacement();
+  const itemOptions=$('autoFieldMode').checked?[...selectedAutoFields]:null;
+  if(itemOptions&&itemOptions.length<2)throw Error('自動選択には、表示候補を2種類以上選んでください。');
+  const item=itemOptions?itemOptions[0]:$('itemType').value;
+  if(!ITEM[item])throw Error('項目の種類が不正です。');
+  if(itemOptions&&itemOptions.some(key=>!AUTO_ITEM_KEYS.includes(key)))throw Error('自動選択に使用できない項目が含まれています。');
+  if(itemOptions){
+    const itemWidths={};
+    for(const key of itemOptions){
+      const definition=ITEM[key],width=ensureAutoWidth(key),max=Math.min(definition.maxWidth,current().width);
+      if(!Number.isInteger(width)||width<definition.minWidth||width>max)throw Error(`${definition.name}の幅は${definition.minWidth}～${max}マスで入力してください。`);
+      itemWidths[key]=width;
+    }
+    const widthUnits=Math.max(...Object.values(itemWidths));
+    return {item,itemOptions,itemWidths,widthUnits,overlayGroup:activeOverlayPatternId,color:$('itemColor').value.toUpperCase(),backgroundColor:$('backgroundColor').value.toUpperCase(),language:$('itemLanguage').value,blink:$('itemBlink').checked};
+  }
+  const definition=ITEM[item],width=item==='approach'?current().width:Number($('itemWidth').value),max=Math.min(definition.maxWidth,current().width);
+  if(!Number.isInteger(width)||width<definition.minWidth||width>max)throw Error(`幅は${definition.minWidth}～${max}マスで入力してください。`);
+  return {item,widthUnits:width,overlayGroup:activeOverlayPatternId,color:$('itemColor').value.toUpperCase(),backgroundColor:$('backgroundColor').value.toUpperCase(),language:$('itemLanguage').value,blink:$('itemBlink').checked};
+}
+function updateAutoFieldControls(){
+  const auto=$('autoFieldMode').checked,composite=$('compositeMode').checked;
+  $('fixedItemGroup').hidden=auto||composite;
+  $('autoFieldPanel').hidden=!auto||composite;
+  const choices=$('autoFieldChoices');choices.replaceChildren();
+  AUTO_ITEM_KEYS.forEach(key=>{
+    const label=document.createElement('label');label.className='field-choice';
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selectedAutoFields.includes(key);
+    checkbox.addEventListener('change',()=>{
+      if(checkbox.checked){if(!selectedAutoFields.includes(key))selectedAutoFields.push(key);ensureAutoWidth(key);}
+      else selectedAutoFields=selectedAutoFields.filter(value=>value!==key);
+      if(selectedAutoFields[0])$('itemType').value=selectedAutoFields[0];
+      updateItemWidthLimits();updateAutoFieldControls();
+    });
+    const text=document.createElement('span');text.textContent=ITEM[key].name;
+    label.append(checkbox,text);choices.append(label);
+  });
+  const order=$('autoFieldPriorityList');order.replaceChildren();
+  selectedAutoFields.forEach((key,index)=>{
+    const row=document.createElement('li');row.className='priority-row';
+    const number=document.createElement('span');number.className='priority-number';number.textContent=String(index+1);
+    const name=document.createElement('span');name.className='priority-name';name.textContent=ITEM[key].name;
+    const actions=document.createElement('span');actions.className='priority-actions';
+    const up=document.createElement('button');up.type='button';up.textContent='↑';up.title='優先順位を上げる';up.disabled=index===0;
+    up.addEventListener('click',()=>{[selectedAutoFields[index-1],selectedAutoFields[index]]=[selectedAutoFields[index],selectedAutoFields[index-1]];$('itemType').value=selectedAutoFields[0];updateItemWidthLimits();updateAutoFieldControls();});
+    const down=document.createElement('button');down.type='button';down.textContent='↓';down.title='優先順位を下げる';down.disabled=index===selectedAutoFields.length-1;
+    down.addEventListener('click',()=>{[selectedAutoFields[index+1],selectedAutoFields[index]]=[selectedAutoFields[index],selectedAutoFields[index+1]];$('itemType').value=selectedAutoFields[0];updateItemWidthLimits();updateAutoFieldControls();});
+    actions.append(up,down);row.append(number,name,actions);order.append(row);
+  });
+  const widthList=$('autoFieldWidths');widthList.replaceChildren();
+  selectedAutoFields.forEach(key=>{
+    const definition=ITEM[key],row=document.createElement('div');row.className='auto-width-row';
+    const name=document.createElement('label');name.textContent=definition.name;
+    const input=document.createElement('input');input.type='number';input.min=String(definition.minWidth);input.max=String(Math.min(definition.maxWidth,current().width));input.step='1';input.value=String(ensureAutoWidth(key));input.setAttribute('aria-label',`${definition.name}の幅`);
+    input.addEventListener('change',()=>{
+      const value=Number(input.value),max=Math.min(definition.maxWidth,current().width);
+      if(!Number.isInteger(value)||value<definition.minWidth||value>max){input.value=String(ensureAutoWidth(key));status('editorStatus',`${definition.name}の幅は${definition.minWidth}～${max}マスで入力してください。`,'error');return;}
+      selectedAutoWidths[key]=value;render();
+    });
+    row.append(name,input);widthList.append(row);
+  });
+  const summary=$('autoFieldSummary');
+  if(selectedAutoFields.length<2)summary.textContent='候補を2種類以上選んでください。項目ごとの幅は下で別々に設定できます。';
+  else summary.textContent=`表示順：${selectedAutoFields.map(key=>ITEM[key].name).join(' → ')}。各項目は個別の幅で表示し、配置枠は最大幅${Math.max(...selectedAutoFields.map(key=>ensureAutoWidth(key)))}マスを確保します。`;
+}
+function updateItemModeVisibility(){const auto=$('autoFieldMode').checked,composite=$('compositeMode').checked;$('compositePanel').hidden=!composite;$('fixedItemGroup').hidden=auto||composite;$('autoFieldMode').closest('label').hidden=composite;$('autoFieldPanel').hidden=!auto||composite;$('fixedWidthGroup').hidden=auto||composite;$('autoFieldWidthPanel').hidden=!auto||composite;$('commonColorFields').hidden=composite;}
+function updateItemSettings(resetWidth=true){
+  const auto=$('autoFieldMode').checked;
+  const item=auto?(selectedAutoFields[0]||$('itemType').value):$('itemType').value;
+  const c=ITEM[item];if(!c)return;
+  $('itemColor').value=c.color;$('backgroundColor').value='#000000';$('itemBlink').checked=c.blink;
+  if(auto){selectedAutoFields.forEach(key=>ensureAutoWidth(key));}
+  else if(resetWidth)$('itemWidth').value=String(c.defaultWidth);
+  updateItemWidthLimits();updateAutoFieldControls();updateItemModeVisibility();
+}
+function overlap(x,y,w,ignore=null,overlayGroup=activeOverlayPatternId){
+  return current().placedItems.some(p=>{if(p.uid===ignore||p.y!==y||p.overlayGroup!==overlayGroup)return false;const pw=widthOf(p);return x<p.x+pw&&x+w>p.x;});
+}
+function overlapExcept(x,y,w,ignoredUids,overlayGroup=activeOverlayPatternId){
+  return current().placedItems.some(p=>{if(ignoredUids.has(p.uid)||p.y!==y||p.overlayGroup!==overlayGroup)return false;const pw=widthOf(p);return x<p.x+pw&&x+w>p.x;});
+}
+function setControls(){
+  const p=selected(),has=!!p;
+  $('moveButton').disabled=!has||!!mode;
+  $('applyButton').disabled=!has||!!mode;
+  $('deleteItemButton').disabled=!has||!!mode;
+  $('deselectButton').disabled=!has||!!mode;
+  $('placeButton').disabled=!!mode;
+  $('cancelButton').hidden=!mode;
+  $('itemType').disabled=!!mode;
+  $('autoFieldMode').disabled=!!mode;
+  $('autoFieldChoices').querySelectorAll('input,button').forEach(control=>control.disabled=!!mode);
+  $('autoFieldWidths').querySelectorAll('input').forEach(control=>control.disabled=!!mode);
+  $('compositeMode').disabled=!!mode;
+  $('compositePartsList').querySelectorAll('input,select,button').forEach(control=>control.disabled=!!mode);
+  $('addCompositePartButton').disabled=!!mode;
+  $('itemWidth').disabled=!!mode||$('autoFieldMode').checked||$('compositeMode').checked;
+  $('placeButton').textContent='＋ この欄を配置';
+  $('placeAllRows').disabled=!!mode;
+  if($('copyOverlayPlacementButton'))$('copyOverlayPlacementButton').disabled=!has||(selected().overlayGroup||ensureOverlayPatterns()[0].id)!==activeOverlayPatternId;
+}
+function beginPlacement(){try{pending=getFormPlacement();mode='new';setControls();status('editorStatus',$('placeAllRows').checked?`置きたい列の空きマスをクリックしてください。全${current().height}段に配置します。`:'配置したい段の空きマスをクリックしてください。','ok');}catch(e){status('editorStatus',e.message,'error');}}
+function beginMove(){if(!selected())return;mode='move';pending=null;setControls();status('editorStatus','移動先の空きマスをクリックしてください。','ok');}
+function finishCell(x,y){
+  const d=current();if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=d.width||y<0||y>=d.height)return;
+  if(mode==='new'){
+    const base={...pending};if(base.item==='approach')x=0;const w=widthOf(base,d.width);
+    if(x+w>d.width){status('editorStatus','右端から欄がはみ出します。','error');return;}
+    const targetRows=$('placeAllRows').checked?Array.from({length:d.height},(_,row)=>row):[y];
+    const conflictRow=targetRows.find(row=>overlap(x,row,w,null,base.overlayGroup));
+    if(conflictRow!==undefined){status('editorStatus',`${conflictRow+1}段目の同じ位置に別の欄があります。空いている位置を選んでください。`,'error');return;}
+    const rowGroupId=targetRows.length>1?`row-group-${uidCounter++}`:null;
+    let firstPlaced=null;
+    targetRows.forEach(row=>{
+      const placed={...base,x,y:row,uid:`placed-${uidCounter++}`};
+      if(rowGroupId)placed.rowGroupId=rowGroupId;
+      d.placedItems.push(placed);if(row===y||!firstPlaced)firstPlaced=placed;
+    });
+    selectedUid=firstPlaced.uid;mode=null;pending=null;
+    fillForm(firstPlaced);
+    status('editorStatus',rowGroupId?`${labelOf(base)}を全${d.height}段の同じ位置に配置しました。`:`${labelOf(base)}を${y+1}段目に配置しました。`,'ok');
+    render();return;
+  }
+  if(mode==='move'){
+    const p=selected();if(!p)return;if(p.item==='approach')x=0;const w=widthOf(p,d.width);
+    if(x+w>d.width){status('editorStatus','右端から欄がはみ出します。','error');return;}
+    const peers=p.rowGroupId?d.placedItems.filter(item=>item.rowGroupId===p.rowGroupId):[p];
+    const ignored=new Set(peers.map(item=>item.uid));
+    const targetRows=peers.map(item=>item.y);
+    const conflictRow=targetRows.find(row=>overlapExcept(x,row,w,ignored,p.overlayGroup));
+    if(conflictRow!==undefined){status('editorStatus',`${conflictRow+1}段目の移動先に別の欄があります。`,'error');return;}
+    if(p.rowGroupId){peers.forEach(item=>{item.x=x;});status('editorStatus','全段共通の欄を、全段まとめて移動しました。','ok');}
+    else{if(overlap(x,y,w,p.uid,p.overlayGroup)){status('editorStatus','同じパターン内のほかの欄と配置位置が重なっています。','error');return;}p.x=x;p.y=y;status('editorStatus','欄を移動しました。','ok');}
+    mode=null;render();
+  }
+}
+function fillForm(p){
+  activeOverlayPatternId=p.overlayGroup||ensureOverlayPatterns()[0].id;renderOverlayPatternControls();
+  const isComposite=p.item==='composite';$('compositeMode').checked=isComposite;
+  $('placeAllRows').checked=!!p.rowGroupId;
+  compositeDraftParts=isComposite?(p.compositeParts||[]).map(part=>({...part})):[];
+  $('itemType').value=isComposite?'type':p.item;selectedAutoFields=Array.isArray(p.itemOptions)?[...p.itemOptions]:[];$('autoFieldMode').checked=!isComposite&&selectedAutoFields.length>1;
+  selectedAutoWidths=p.itemWidths?{...p.itemWidths}:Object.fromEntries(selectedAutoFields.map(key=>[key,Number(p.widthUnits)||ITEM[key].defaultWidth]));
+  updateItemModeVisibility();updateItemSettings(false);$('itemWidth').value=String(p.widthUnits);$('itemColor').value=p.color||'#FFFFFF';$('backgroundColor').value=p.backgroundColor||'#000000';$('itemLanguage').value=p.language||'default';$('itemBlink').checked=!!p.blink;updateAutoFieldControls();renderCompositePartsEditor();setControls();
+}
+function selectPlacement(uid){selectedUid=uid;mode=null;pending=null;const p=selected();if(p)fillForm(p);status('editorStatus','欄を選択しました。設定変更・移動・削除ができます。','ok');render();}
+function applyChanges(){
+  const p=selected();if(!p)return;
+  try{
+    const d=current(),form=getFormPlacement(),w=widthOf(form,d.width);
+    if(p.x+w>d.width)throw Error('新しい幅では表示枠からはみ出します。');
+    const oldPeers=p.rowGroupId?d.placedItems.filter(item=>item.rowGroupId===p.rowGroupId):[p];
+    const ignored=new Set(oldPeers.map(item=>item.uid));
+    if($('placeAllRows').checked){
+      const rows=Array.from({length:d.height},(_,row)=>row);
+      const conflictRow=rows.find(row=>overlapExcept(p.x,row,w,ignored,form.overlayGroup));
+      if(conflictRow!==undefined)throw Error(`${conflictRow+1}段目の同じ位置に別の欄があるため、全段共通にできません。`);
+      const groupId=p.rowGroupId||`row-group-${uidCounter++}`;
+      const oldByRow=new Map(oldPeers.map(item=>[item.y,item]));
+      const nextPeers=[];
+      rows.forEach(row=>{
+        const target=oldByRow.get(row)||{...p,uid:`placed-${uidCounter++}`};
+        Object.assign(target,form,{x:p.x,y:row,uid:target.uid,rowGroupId:groupId});
+        nextPeers.push(target);
+      });
+      d.placedItems=d.placedItems.filter(item=>!ignored.has(item.uid));
+      d.placedItems.push(...nextPeers);
+      selectedUid=nextPeers.find(item=>item.y===p.y)?.uid||nextPeers[0].uid;
+      status('editorStatus',`設定を更新し、全${d.height}段に反映しました。`,'ok');
+    }else{
+      // 全段共通の設定を解除した場合、選択中の段だけを編集できるようにする。
+      if(overlap(p.x,p.y,w,p.uid,form.overlayGroup))throw Error('新しい幅では同じ段のほかの欄と重なります。');
+      oldPeers.forEach(item=>{delete item.rowGroupId;});
+      Object.assign(p,form,{x:p.x,y:p.y,uid:p.uid});
+      status('editorStatus','選択中の段だけ設定を更新しました。','ok');
+    }
+    render();
+  }catch(e){status('editorStatus',e.message,'error');}
+}
+function deleteSelected(){
+  const d=current(),p=selected();if(!p)return;
+  const removeIds=p.rowGroupId?new Set(d.placedItems.filter(item=>item.rowGroupId===p.rowGroupId).map(item=>item.uid)):new Set([p.uid]);
+  d.placedItems=d.placedItems.filter(item=>!removeIds.has(item.uid));selectedUid=null;
+  status('editorStatus',removeIds.size>1?`全段共通の欄を${removeIds.size}段分削除しました。`:'欄を削除しました。','ok');render();
+}
+function deselect(){selectedUid=null;mode=null;pending=null;status('editorStatus','選択を解除しました。');render();}
+function labelOf(p){if(p.item==='composite')return `複合表示欄（${(p.compositeParts||[]).map(part=>ITEM[part.item]?.name||part.item).join('＋')}）`;return Array.isArray(p.itemOptions)&&p.itemOptions.length>1?`自動選択（${p.itemOptions.map(key=>ITEM[key]?.name||key).join(' → ')}）`:(ITEM[p.item]?.name||p.item);}
+function widthDescription(p,frameWidth=current().width){
